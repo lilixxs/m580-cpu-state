@@ -1,0 +1,17 @@
+# 本机配置与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 临时输出与编辑器文件
+/temp_images/
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+/.idea/
+/.vscode/
