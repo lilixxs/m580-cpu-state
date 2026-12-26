@@ -24,8 +24,8 @@
 | 字段 | 类型 | 约束 |
 |---|---|---|
 | `umas.cpuState` | 整数 | 状态码 0..6 见映射表 |
-| `umas.scanTime` | 字符串 | 可空。原样含单位 |
-| `umas.unityProgram` | 字符串 | 可空。当前已知返回空字符串 |
+| `umas.scanTime` | 字符串 | 允许空字符串 `""`，拒绝 JSON `null`（遇到 `null` 返回退出码 2）。原样含单位 |
+| `umas.unityProgram` | 字符串 | 允许空字符串 `""`，拒绝 JSON `null`（遇到 `null` 返回退出码 2）。当前已知返回空字符串 |
 | `umas.cpuExecVersion` | 整数 | 0..65535。十六进制文本只允许 0..9 |
 
 - `stats`、`extStats`、`versions` 是根对象的顶层键，与 `umas` 同级。三者不是 `umas` 的子字段。
@@ -38,7 +38,7 @@
 |---|---|---|
 | `CPU_STATE` / `CPU_STATE_CODE` | `umas.cpuState` | 查状态码映射表 |
 | `SCAN_TIME` | `umas.scanTime` | 原字符串，含单位，例 `3 ms`。脚本不改写、不换算 |
-| `UNITY_PROGRAM` | `umas.unityProgram` | 原字符串，可空。只对应页面 Unity Program 字段的文本。不是程序执行版本。语义未进一步证明 |
+| `UNITY_PROGRAM` | `umas.unityProgram` | 原字符串，允许空字符串 `""`，拒绝 JSON `null`（遇到 `null` 返回退出码 2）。只对应页面 Unity Program 字段的文本。不是程序执行版本。语义未进一步证明 |
 | `CPU_EXEC_VERSION` | `umas.cpuExecVersion` | 整数转十六进制文本，再按十进制解析，再除以 100，保留两位小数 |
 | `MODULE_EXEC_VERSION` | `versions[4]`、`versions[5]` | `versions[4]` 十进制值 + `.` + `versions[5]` 两位大写十六进制 |
 | `IP_ADDRESS` | `stats[79]`、`stats[78]`、`stats[77]`、`stats[76]` | 反序，以点分隔 |
@@ -76,10 +76,10 @@
 
 | 项目 | 原始值 | 输出值 |
 |---|---|---|
-| `umas.cpuState` | `3` | `RUN (运行)` |
-| `umas.scanTime` | `3 ms` | `3 ms (接口返回的扫描时间)` |
-| `umas.unityProgram` | 空字符串 | `"" (接口返回空字符串)` |
-| `umas.cpuExecVersion` | `1072` | `4.30 (CPU执行版本)` |
+| `umas.cpuState` | `3` | `RUN (运行 · 3)` |
+| `umas.scanTime` | `3 ms` | `3 ms` |
+| `umas.unityProgram` | 空字符串 | `""` |
+| `umas.cpuExecVersion` | `1072` | `4.30` |
 | `stats[79]`、`stats[78]`、`stats[77]`、`stats[76]` | `192`、`0`、`2`、`210` | `192.0.2.210` |
 | `stats[4]`..`stats[9]` | `2`、`0`、`0`、`0`、`0`、`1`（十进制） | `02 00 00 00 00 01` |
 | `extStats[60]`..`extStats[63]` | `192`、`0`、`2`、`1` | `192.0.2.1` |
@@ -92,6 +92,7 @@
 - 重复 JSON 键：sh 脚本的 `awk` 解析拒绝重复键并失败。PowerShell 内置 JSON 解析按后出现的值覆盖，last wins。
 - 解析限制：sh 脚本解析阶段限制响应体 1 MiB、JSON 嵌套 64 层。Windows 使用内置 JSON 解析，无这两项脚本级限制。
 - Windows 输出编码：父进程按 UTF-8 解码 stdout 时，PowerShell 5.1 与 7 曾输出乱码中文。脚本已在输出块临时设置 `[Console]::OutputEncoding` 为 UTF-8（无 BOM），并在 `finally` 恢复原设置。`read-cpu-state-windows.ps1` 文件本身仍须保留 UTF-8 BOM。
+- 终端配色与环境变量：Linux/macOS 的两份 sh 脚本对标题（加粗）、节标题（加粗青色）、状态指示与状态明细、读取结果、分隔线以及 `IP`、`网关` 和 `子网掩码` 施加加粗或彩色 ANSI 着色；当 `TERM` 未设置或为空时回退为 `dumb` 禁用颜色，`NO_COLOR` 只要存在（即使为空字符串）即禁用颜色。Windows PowerShell 脚本仅对标题与节标题使用普通青色（不加粗），状态指示按状态着色，摘要其余部分、分隔线与读取结果行使用灰色，各分组明细值不着色；`TERM` 未设置时仍启用颜色（仅 `TERM=dumb` 禁用），且 Windows 下将 `NO_COLOR` 置空会删除该环境变量导致无法禁用颜色（需设为任意非空值）。
 
 ## 当前输出格式
 
@@ -109,7 +110,7 @@
 - 摘要行显示状态、扫描时间和 IP。`读取结果` 与 `请求时间` 放在两条 52 字符分隔线之间，位于 CPU 明细之前。
 - 明细按 `CPU`、`网络 NETWORK`、`版本 VERSION` 分组。状态行保留英文状态、中文含义和原始状态码。
 - 空字符串显示为 `""`。ASCII 控制字符 0..31 与 127 显示为 `\uXXXX`，反斜杠显示为 `\\`，防止注入额外行或终端控制序列。
-- 颜色仅在交互标准输出、`TERM` 非 `dumb` 且 `NO_COLOR` 未设置时启用。`NO_COLOR` 存在但为空也禁用颜色。重定向输出不含 ANSI。
+- 颜色仅在交互标准输出、`TERM` 非 `dumb` 且未通过 `NO_COLOR` 禁用时启用；重定向输出不含 ANSI。Linux/macOS sh 脚本中 `NO_COLOR` 存在但为空字符串时也禁用颜色，且 `TERM` 未设置或为空时会回退为 `dumb` 禁用颜色；Windows PowerShell 脚本中需设置任意非空 `NO_COLOR` 才会禁用颜色（置空会删除该环境变量），且 `TERM` 未设置时仍启用颜色（详见上方「平台差异」）。
 
 ### json 契约
 
