@@ -14,7 +14,7 @@ Three standalone scripts provide a terminal view by default and JSON output for 
 | macOS | `read-cpu-state-macos.sh` | System `sh`, `curl`, `awk`, `mktemp`, `date` |
 | Windows | `read-cpu-state-windows.ps1` | Windows PowerShell 5.1 or PowerShell 7 |
 
-No `jq`, Python, Node.js, or third-party PowerShell module is required. Install `curl` if your Linux distribution does not include it. The shell scripts also use system `rm` and `rmdir` for cleanup.
+No `jq`, Python, Node.js, or third-party PowerShell module is required. Install `curl` if your Linux distribution does not include it. The shell scripts create a temporary directory under `${TMPDIR:-/tmp}` for the response body and automatically remove it on exit using system `rm` and `rmdir`.
 
 The device must expose `/rest/diagnostic/getsummarydata`. The scripts do not send login credentials or bypass authentication. Check the endpoint before using another device model, firmware version, or authentication configuration.
 
@@ -54,7 +54,7 @@ pwsh -NoProfile -File .\read-cpu-state-windows.ps1 -BaseUrl http://192.0.2.210 -
 
 `192.0.2.210` is a documentation address. Replace it with your device address. Omitting the address preserves the existing default, `http://192.168.2.210`.
 
-The shell syntax is `[BASE_URL] [--format text|json]`. The format option can precede or follow the address. `--format=json` is also supported. Format values must be lowercase. `--help` prints usage. Windows accepts `-BaseUrl` and `-Format`; its format values are case-insensitive.
+The shell syntax is `[BASE_URL] [--format text|json]`, with at most one `BASE_URL`. The format option can precede or follow the address, `--format=json` is also supported, and format values must be lowercase. Both `--help` and `-h` print usage. Windows accepts `-BaseUrl` and `-Format`; its format values are case-insensitive. All three scripts validate that `BASE_URL` starts with `http://` or `https://` and does not contain a `?` query string or `#` fragment.
 
 ## Terminal output
 
@@ -84,7 +84,7 @@ CPU        4.30
 
 - Request time is the local time on the computer that runs the script, recorded before the GET request. It is not PLC time or completion time. The format is `YYYY-MM-DD HH:mm:ss`, without a timezone suffix.
 - The title reads the product reference from the response. It does not hard-code a module model.
-- Interactive terminals can use color. Redirected stdout has no ANSI sequences. Set `NO_COLOR` or `TERM=dumb` to disable color. An empty `NO_COLOR` also disables color.
+- Interactive terminals can use color; redirected stdout has no ANSI sequences, and `TERM=dumb` disables color. On Linux/macOS, the shell scripts disable color when `NO_COLOR` is set (even if empty) or when `TERM` is unset or empty (falling back to `dumb`), and apply bold or colored ANSI styling to the title, section headings, status, dividers, and `IP`/`网关`/`子网掩码` values. On Windows PowerShell, setting `NO_COLOR` to an empty value removes the environment variable and does not disable color (set any non-empty value instead), unset `TERM` still enables color, only the title and section headings use plain cyan, and detail values are uncolored.
 - Text output displays empty strings as `""`. It escapes backslashes, ASCII control characters, and DEL to prevent extra lines or terminal control sequences.
 - `Unity Program` is a separate field, not an execution version. CPU and communication-module versions are separate values.
 

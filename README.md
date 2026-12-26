@@ -14,7 +14,7 @@
 | macOS | `read-cpu-state-macos.sh` | 系统 `sh`、`curl`、`awk`、`mktemp`、`date` |
 | Windows | `read-cpu-state-windows.ps1` | Windows PowerShell 5.1 或 PowerShell 7 |
 
-不依赖 `jq`、Python、Node.js 或 PowerShell 第三方模块。Linux 发行版若未安装 `curl`，需先安装。shell 脚本也使用系统 `rm`、`rmdir` 清理临时文件。
+不依赖 `jq`、Python、Node.js 或 PowerShell 第三方模块。Linux 发行版若未安装 `curl`，需先安装。shell 脚本会在 `${TMPDIR:-/tmp}` 下创建临时目录保存响应体，并在退出时通过系统 `rm`、`rmdir` 自动清理。
 
 设备必须可访问，并提供 `/rest/diagnostic/getsummarydata` 接口。脚本不携带登录凭据，不绕过认证。不同型号、固件或认证配置需要重新核查接口。
 
@@ -54,7 +54,7 @@ pwsh -NoProfile -File .\read-cpu-state-windows.ps1 -BaseUrl http://192.0.2.210 -
 
 `192.0.2.210` 为文档示例地址，请替换成设备地址。为兼容已有用法，省略地址时仍使用 `http://192.168.2.210`。
 
-shell 参数格式为 `[BASE_URL] [--format text|json]`。`--format` 可放在地址之前或之后，也支持 `--format=json`。格式值必须为小写。`--help` 显示用法。Windows 使用 `-BaseUrl`、`-Format`，格式值大小写不敏感。
+shell 参数格式为 `[BASE_URL] [--format text|json]`，最多传入一个 `BASE_URL`。`--format` 可放在地址之前或之后，也支持 `--format=json`，格式值必须为小写。`--help` 与 `-h` 均显示用法。Windows 使用 `-BaseUrl`、`-Format`，格式值大小写不敏感。三份脚本均校验 `BASE_URL` 必须以 `http://` 或 `https://` 开头，且不得包含 `?` 查询字符串或 `#` 片段。
 
 ## 终端输出
 
@@ -84,7 +84,7 @@ CPU        4.30
 
 - 请求时间为运行脚本的本机当地时间，在发起 GET 前记录，不是 PLC 时间，也不是请求完成时间。格式为 `YYYY-MM-DD HH:mm:ss`，不含时区后缀。
 - 标题中的产品型号从接口读取，不硬编码。
-- 交互终端支持颜色。重定向 stdout 时不输出 ANSI。设置 `NO_COLOR` 或 `TERM=dumb` 可禁用颜色。`NO_COLOR` 为空值时也禁用颜色。
+- 交互终端支持颜色，重定向 stdout 时不输出 ANSI，设置 `TERM=dumb` 可禁用颜色。Linux/macOS shell 脚本在 `NO_COLOR` 存在（即使为空值）或 `TERM` 未设置/为空（回退为 `dumb`）时禁用颜色，并对标题、节标题、状态、分隔线及 `IP`/`网关`/`子网掩码` 施加加粗或彩色着色；Windows PowerShell 脚本中将 `NO_COLOR` 置空会删除该环境变量导致无法禁用颜色（需设为任意非空值），`TERM` 未设置时仍启用颜色，且仅对标题与节标题使用普通青色，明细值不着色。
 - text 模式将空字符串显示为 `""`，并转义反斜杠、ASCII 控制字符和 DEL，避免注入终端控制序列或额外行。
 - `Unity Program` 是独立字段，不是执行版本。CPU 版本和通信模块版本分别输出。
 
