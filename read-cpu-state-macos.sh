@@ -139,10 +139,15 @@ function string(    result, c, escape, code, low) {
     }
     fail("Unterminated JSON string.")
 }
-function number(    token) {
-    if (!match(substr(source, position), /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/))
+function number(    win, len, slice, token) {
+    len = length(source)
+    win = 64
+    while (position + win <= len && substr(source, position + win, 1) ~ /^[0-9eE.+-]$/)
+        win *= 2
+    slice = substr(source, position, win)
+    if (!match(slice, /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/))
         fail("Invalid JSON number.")
-    token = substr(source, position, RLENGTH)
+    token = substr(slice, 1, RLENGTH)
     position += RLENGTH
     return token
 }
@@ -243,11 +248,29 @@ function object(depth, scope,    id, key, c, token) {
     }
 }
 {
-    source = source $0 "\n"
-    if (length(source) > 1048576) fail("JSON response exceeds 1 MiB.")
+    total_len += length($0) + 1
+    if (total_len > 1048576) fail("JSON response exceeds 1 MiB.")
+    chunk = chunk $0 "\n"
+    if (++chunk_lines == 64) {
+        chunks[++chunk_count] = chunk
+        chunk = ""
+        chunk_lines = 0
+    }
 }
 END {
     if (invalid) exit 2
+    if (chunk_lines > 0) chunks[++chunk_count] = chunk
+    while (chunk_count > 1) {
+        next_count = 0
+        for (i = 1; i <= chunk_count; i += 2) {
+            if (i + 1 <= chunk_count)
+                chunks[++next_count] = chunks[i] chunks[i + 1]
+            else
+                chunks[++next_count] = chunks[i]
+        }
+        chunk_count = next_count
+    }
+    source = (chunk_count == 1) ? chunks[1] : ""
     position = 1
     if (peek() != "{") fail("Response must be a JSON object.")
     object(0, 0)
