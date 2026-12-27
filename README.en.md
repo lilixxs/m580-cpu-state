@@ -4,14 +4,15 @@
 
 Read CPU status and network information from a Schneider Electric M580 device on Linux, macOS, or Windows. Each invocation sends one HTTP GET request. The scripts do not change device configuration or issue CPU control commands.
 
-Three standalone scripts provide a terminal view by default and JSON output for other programs. The terminal labels remain in Chinese; JSON uses stable English keys.
+Linux and macOS share the core script `read-cpu-state.sh`, with `read-cpu-state-linux.sh` and `read-cpu-state-macos.sh` preserved as compatible forwarding entrypoints; Windows uses `read-cpu-state-windows.ps1`. They provide a terminal view by default and JSON output for other programs. The terminal labels remain in Chinese; JSON uses stable English keys.
 
 ## Requirements
 
-| Platform | Script | Runtime |
+| Platform | Script | Role & Runtime |
 |---|---|---|
-| Linux | `read-cpu-state-linux.sh` | POSIX `sh`, `curl`, `awk`, `mktemp`, `date` |
-| macOS | `read-cpu-state-macos.sh` | System `sh`, `curl`, `awk`, `mktemp`, `date` |
+| Linux / macOS | `read-cpu-state.sh` | Shared core implementation; POSIX `sh`, `curl`, `awk`, `mktemp`, `date` |
+| Linux | `read-cpu-state-linux.sh` | Compatible forwarding entrypoint (uses `dirname` to invoke `read-cpu-state.sh`) |
+| macOS | `read-cpu-state-macos.sh` | Compatible forwarding entrypoint (uses `dirname` to invoke `read-cpu-state.sh`) |
 | Windows | `read-cpu-state-windows.ps1` | Windows PowerShell 5.1 or PowerShell 7 |
 
 No `jq`, Python, Node.js, or third-party PowerShell module is required. Install `curl` if your Linux distribution does not include it. The shell scripts create a temporary directory under `${TMPDIR:-/tmp}` for the response body and automatically remove it on exit using system `rm` and `rmdir`.
@@ -25,7 +26,17 @@ git clone https://github.com/lilixxs/m580-cpu-state.git
 cd m580-cpu-state
 ```
 
-### Linux
+### Linux / macOS (shared core script)
+
+```sh
+# Default terminal view
+sh read-cpu-state.sh http://192.0.2.210
+
+# JSON
+sh read-cpu-state.sh http://192.0.2.210 --format json
+```
+
+### Linux (compatible entrypoint)
 
 ```sh
 # Default terminal view
@@ -35,7 +46,7 @@ sh read-cpu-state-linux.sh http://192.0.2.210
 sh read-cpu-state-linux.sh http://192.0.2.210 --format json
 ```
 
-### macOS
+### macOS (compatible entrypoint)
 
 ```sh
 sh read-cpu-state-macos.sh http://192.0.2.210
@@ -54,7 +65,7 @@ pwsh -NoProfile -File .\read-cpu-state-windows.ps1 -BaseUrl http://192.0.2.210 -
 
 `192.0.2.210` is a documentation address. Replace it with your device address. Omitting the address preserves the existing default, `http://192.168.2.210`.
 
-The shell syntax is `[BASE_URL] [--format text|json]`, with at most one `BASE_URL`. The format option can precede or follow the address, `--format=json` is also supported, and format values must be lowercase. Both `--help` and `-h` print usage. Windows accepts `-BaseUrl` and `-Format`; its format values are case-insensitive. All three scripts validate that `BASE_URL` starts with `http://` or `https://` and does not contain a `?` query string or `#` fragment.
+The shell syntax is `[BASE_URL] [--format text|json]`, with at most one `BASE_URL`. The format option can precede or follow the address, `--format=json` is also supported, and format values must be lowercase. Both `--help` and `-h` print usage. Windows accepts `-BaseUrl` and `-Format`; its format values are case-insensitive. All scripts validate that `BASE_URL` starts with `http://` or `https://` and does not contain a `?` query string or `#` fragment.
 
 ## Terminal output
 
