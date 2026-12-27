@@ -4,14 +4,15 @@
 
 跨平台读取 Schneider Electric M580 设备的 CPU 状态和网络摘要。每次运行只发送一次 HTTP GET 请求，不修改设备配置，不执行 CPU 控制操作。
 
-提供三个独立脚本。默认输出终端分组界面，也可输出 JSON，供其他程序调用。
+Linux 与 macOS 共用核心脚本 `read-cpu-state.sh`，并保留 `read-cpu-state-linux.sh` 与 `read-cpu-state-macos.sh` 作为兼容转发入口；Windows 使用 `read-cpu-state-windows.ps1`。默认输出终端分组界面，也可输出 JSON，供其他程序调用。
 
 ## 运行要求
 
-| 平台 | 脚本 | 运行环境 |
+| 平台 | 脚本 | 说明与运行环境 |
 |---|---|---|
-| Linux | `read-cpu-state-linux.sh` | POSIX `sh`、`curl`、`awk`、`mktemp`、`date` |
-| macOS | `read-cpu-state-macos.sh` | 系统 `sh`、`curl`、`awk`、`mktemp`、`date` |
+| Linux / macOS | `read-cpu-state.sh` | 共享核心实现；POSIX `sh`、`curl`、`awk`、`mktemp`、`date` |
+| Linux | `read-cpu-state-linux.sh` | 兼容转发入口（通过 `dirname` 调用同目录 `read-cpu-state.sh`） |
+| macOS | `read-cpu-state-macos.sh` | 兼容转发入口（通过 `dirname` 调用同目录 `read-cpu-state.sh`） |
 | Windows | `read-cpu-state-windows.ps1` | Windows PowerShell 5.1 或 PowerShell 7 |
 
 不依赖 `jq`、Python、Node.js 或 PowerShell 第三方模块。Linux 发行版若未安装 `curl`，需先安装。shell 脚本会在 `${TMPDIR:-/tmp}` 下创建临时目录保存响应体，并在退出时通过系统 `rm`、`rmdir` 自动清理。
@@ -25,7 +26,17 @@ git clone https://github.com/lilixxs/m580-cpu-state.git
 cd m580-cpu-state
 ```
 
-### Linux
+### Linux / macOS（共享核心脚本）
+
+```sh
+# 默认终端界面
+sh read-cpu-state.sh http://192.0.2.210
+
+# JSON
+sh read-cpu-state.sh http://192.0.2.210 --format json
+```
+
+### Linux（兼容入口）
 
 ```sh
 # 默认终端界面
@@ -35,7 +46,7 @@ sh read-cpu-state-linux.sh http://192.0.2.210
 sh read-cpu-state-linux.sh http://192.0.2.210 --format json
 ```
 
-### macOS
+### macOS（兼容入口）
 
 ```sh
 sh read-cpu-state-macos.sh http://192.0.2.210
@@ -54,7 +65,7 @@ pwsh -NoProfile -File .\read-cpu-state-windows.ps1 -BaseUrl http://192.0.2.210 -
 
 `192.0.2.210` 为文档示例地址，请替换成设备地址。为兼容已有用法，省略地址时仍使用 `http://192.168.2.210`。
 
-shell 参数格式为 `[BASE_URL] [--format text|json]`，最多传入一个 `BASE_URL`。`--format` 可放在地址之前或之后，也支持 `--format=json`，格式值必须为小写。`--help` 与 `-h` 均显示用法。Windows 使用 `-BaseUrl`、`-Format`，格式值大小写不敏感。三份脚本均校验 `BASE_URL` 必须以 `http://` 或 `https://` 开头，且不得包含 `?` 查询字符串或 `#` 片段。
+shell 参数格式为 `[BASE_URL] [--format text|json]`，最多传入一个 `BASE_URL`。`--format` 可放在地址之前或之后，也支持 `--format=json`，格式值必须为小写。`--help` 与 `-h` 均显示用法。Windows 使用 `-BaseUrl`、`-Format`，格式值大小写不敏感。各脚本均校验 `BASE_URL` 必须以 `http://` 或 `https://` 开头，且不得包含 `?` 查询字符串或 `#` 片段。
 
 ## 终端输出
 

@@ -88,11 +88,11 @@
 
 ## 平台差异
 
-- HTTP 200：只有两份 sh 脚本显式要求状态码 200。PowerShell 脚本依据 `Invoke-RestMethod` 是否抛异常判断 HTTP 请求成功，未显式校验 200。
+- HTTP 200：只有 sh 脚本（共享核心 `read-cpu-state.sh` 及其兼容转发入口）显式要求状态码 200。PowerShell 脚本依据 `Invoke-RestMethod` 是否抛异常判断 HTTP 请求成功，未显式校验 200。
 - 重复 JSON 键：sh 脚本的 `awk` 解析拒绝重复键并失败。PowerShell 内置 JSON 解析按后出现的值覆盖，last wins。
 - 解析限制：sh 脚本解析阶段限制响应体 1 MiB、JSON 嵌套 64 层。Windows 使用内置 JSON 解析，无这两项脚本级限制。
 - Windows 输出编码：父进程按 UTF-8 解码 stdout 时，PowerShell 5.1 与 7 曾输出乱码中文。脚本已在输出块临时设置 `[Console]::OutputEncoding` 为 UTF-8（无 BOM），并在 `finally` 恢复原设置。`read-cpu-state-windows.ps1` 文件本身仍须保留 UTF-8 BOM。
-- 终端配色与环境变量：Linux/macOS 的两份 sh 脚本对标题（加粗）、节标题（加粗青色）、状态指示与状态明细、读取结果、分隔线以及 `IP`、`网关` 和 `子网掩码` 施加加粗或彩色 ANSI 着色；当 `TERM` 未设置或为空时回退为 `dumb` 禁用颜色，`NO_COLOR` 只要存在（即使为空字符串）即禁用颜色。Windows PowerShell 脚本仅对标题与节标题使用普通青色（不加粗），状态指示按状态着色，摘要其余部分、分隔线与读取结果行使用灰色，各分组明细值不着色；`TERM` 未设置时仍启用颜色（仅 `TERM=dumb` 禁用），且 Windows 下将 `NO_COLOR` 置空会删除该环境变量导致无法禁用颜色（需设为任意非空值）。
+- 终端配色与环境变量：Linux/macOS 的 sh 脚本对标题（加粗）、节标题（加粗青色）、状态指示与状态明细、读取结果、分隔线以及 `IP`、`网关` 和 `子网掩码` 施加加粗或彩色 ANSI 着色；当 `TERM` 未设置或为空时回退为 `dumb` 禁用颜色，`NO_COLOR` 只要存在（即使为空字符串）即禁用颜色。Windows PowerShell 脚本仅对标题与节标题使用普通青色（不加粗），状态指示按状态着色，摘要其余部分、分隔线与读取结果行使用灰色，各分组明细值不着色；`TERM` 未设置时仍启用颜色（仅 `TERM=dumb` 禁用），且 Windows 下将 `NO_COLOR` 置空会删除该环境变量导致无法禁用颜色（需设为任意非空值）。
 
 ## 当前输出格式
 
@@ -100,7 +100,7 @@
 
 ### 选择方式
 
-- Linux/macOS：`sh read-cpu-state-linux.sh [BASE_URL] --format json`。macOS 使用对应文件名。支持 `--format=json`。省略参数或指定 `text` 时输出分组界面。
+- Linux/macOS：共享核心实现为 `sh read-cpu-state.sh [BASE_URL] --format json`；`read-cpu-state-linux.sh` 与 `read-cpu-state-macos.sh` 保留为兼容转发入口（将全部参数与退出码透明转发至同目录下的 `read-cpu-state.sh`）。支持 `--format=json`。省略参数或指定 `text` 时输出分组界面。
 - Windows：`powershell.exe -NoProfile -File .\read-cpu-state-windows.ps1 -Format json`。默认 `-Format text`。
 - 不新增安装依赖。shell 使用既有 `curl`、`awk`、`mktemp` 和系统 `date`。Windows 使用内置 `Get-Date`、`Invoke-RestMethod`、`ConvertTo-Json`。
 
