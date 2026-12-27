@@ -124,10 +124,17 @@ if (-not [uri]::TryCreate($BaseUrl, [UriKind]::Absolute, [ref]$uri) -or
 # REQUEST_TIME 取本机当地时间，在发起请求前记录，不是 PLC 时间。
 $requestTime = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', $invariant)
 
+$useLegacyProxyWorkaround = $PSVersionTable.PSVersion.Major -lt 7
+$previousProxy = $null
+$proxyOverridden = $false
+
 try {
-    # 禁用当前进程的默认代理；脚本结束前恢复原设置。
-    $previousProxy = [System.Net.WebRequest]::DefaultWebProxy
-    [System.Net.WebRequest]::DefaultWebProxy = $null
+    if ($useLegacyProxyWorkaround) {
+        # Windows PowerShell 5.1 不支持 -NoProxy，临时禁用当前进程的默认代理并在脚本结束前恢复。
+        $previousProxy = [System.Net.WebRequest]::DefaultWebProxy
+        [System.Net.WebRequest]::DefaultWebProxy = $null
+        $proxyOverridden = $true
+    }
     $request = @{
         Method = 'Get'
         Uri = $BaseUrl.TrimEnd('/') + '/rest/diagnostic/getsummarydata'
@@ -139,7 +146,7 @@ try {
         MaximumRedirection = 0
         ErrorAction = 'Stop'
     }
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
+    if (-not $useLegacyProxyWorkaround) {
         $request.NoProxy = $true
     }
     $data = Invoke-RestMethod @request
@@ -147,7 +154,9 @@ try {
     [Console]::Error.WriteLine('ERROR: HTTP request failed: ' + $_.Exception.Message)
     exit 1
 } finally {
-    [System.Net.WebRequest]::DefaultWebProxy = $previousProxy
+    if ($proxyOverridden) {
+        [System.Net.WebRequest]::DefaultWebProxy = $previousProxy
+    }
 }
 
 # 在输出前校验全部必需字段。
