@@ -254,15 +254,6 @@ $macAddress = [string]::Join(' ', $macParts)
 
 $moduleExecVersion = $versions[4].ToString($invariant) + '.' + $versions[5].ToString('X2', $invariant)
 
-# 标题产品引用：取 extStats[6..21] 共 16 字节，按 ASCII 解码到首个 NUL 为止，最多 15 字节。
-# 该切片等价于前端 Utils.convertBytesToAscii(array, 2, 16) 去掉 4 字节头部后的行为，不硬编码型号名。
-$moduleRef = ''
-foreach ($byteValue in $extStats[6..21]) {
-    if ($byteValue -eq 0) { break }
-    if ($moduleRef.Length -ge 15) { break }
-    $moduleRef += [char][int]$byteValue
-}
-
 $states = @{
     '0' = 'NOCONF'
     '1' = 'IDLE'
@@ -278,59 +269,6 @@ $stateIsKnown = $states.ContainsKey($stateCodeText)
 if ($stateIsKnown) {
     $stateName = $states[$stateCodeText]
 }
-
-$meanings = @{
-    NOCONF = '未配置'
-    IDLE = '空闲'
-    STOP = '停止'
-    RUN = '运行'
-    HALT = '停机'
-    INIT = '初始化'
-    ERROR = '错误'
-    UNKNOWN = '未知状态'
-}
-# 文本渲染（用户已确认的预览版式）：标题、状态行、52 字符分隔线、读取结果行、三个分节。
-$scanTimeDisplay = Get-DisplayText $scanTime
-$unityDisplay = Get-DisplayText $unityProgram
-$stateText = $stateName + ' (' + $meanings[$stateName] + ' · ' + $stateCodeText + ')'
-$resultText = '成功'
-if (-not $stateIsKnown) { $resultText = '状态码未知' }
-$separator = [string]::new([char]0x2500, 52)
-$titleText = 'M580'
-if ($moduleRef.Length -gt 0) {
-    # 标题先转义再拼接，防止引用串注入额外行。
-    $titleText = 'M580 / ' + (ConvertTo-EscapedText $moduleRef)
-}
-
-# 状态指示颜色：RUN 绿，HALT/ERROR 红，其余（含 UNKNOWN、STOP、IDLE、INIT、NOCONF）黄。
-$stateColor = $colorYellow
-if ($stateName -eq 'RUN') {
-    $stateColor = $colorGreen
-} elseif ($stateName -eq 'HALT' -or $stateName -eq 'ERROR') {
-    $stateColor = $colorRed
-}
-
-$textLines = @()
-$textLines += $colorCyan + $titleText + $colorReset
-$textLines += $stateColor + '● ' + $stateName + $colorReset + $colorGray +
-    ' · 扫描时间 ' + $scanTimeDisplay + ' · IP ' + $ipAddress + $colorReset
-$textLines += $colorGray + $separator + $colorReset
-$textLines += $colorGray + '读取结果 ' + $resultText + ' · 请求时间 ' + $requestTime + $colorReset
-$textLines += $colorGray + $separator + $colorReset
-$textLines += $colorCyan + 'CPU' + $colorReset
-$textLines += (Format-Label '状态') + $stateText
-$textLines += (Format-Label '扫描时间') + $scanTimeDisplay
-$textLines += (Format-Label 'Unity程序') + $unityDisplay
-$textLines += ''
-$textLines += $colorCyan + '网络 NETWORK' + $colorReset
-$textLines += (Format-Label 'IP') + $ipAddress
-$textLines += (Format-Label '网关') + $gateway
-$textLines += (Format-Label '子网掩码') + $subnetMask
-$textLines += (Format-Label 'MAC') + $macAddress
-$textLines += ''
-$textLines += $colorCyan + '版本 VERSION' + $colorReset
-$textLines += (Format-Label 'CPU') + $cpuExecVersion
-$textLines += (Format-Label '模块') + $moduleExecVersion
 
 $previousOutputEncoding = [Console]::OutputEncoding
 try {
@@ -353,6 +291,68 @@ try {
         }
         Write-Output (ConvertTo-Json -InputObject $payload -Compress)
     } else {
+        # 标题产品引用：取 extStats[6..21] 共 16 字节，按 ASCII 解码到首个 NUL 为止，最多 15 字节。
+        # 该切片等价于前端 Utils.convertBytesToAscii(array, 2, 16) 去掉 4 字节头部后的行为，不硬编码型号名。
+        $moduleRef = ''
+        foreach ($byteValue in $extStats[6..21]) {
+            if ($byteValue -eq 0) { break }
+            if ($moduleRef.Length -ge 15) { break }
+            $moduleRef += [char][int]$byteValue
+        }
+
+        $meanings = @{
+            NOCONF = '未配置'
+            IDLE = '空闲'
+            STOP = '停止'
+            RUN = '运行'
+            HALT = '停机'
+            INIT = '初始化'
+            ERROR = '错误'
+            UNKNOWN = '未知状态'
+        }
+        # 文本渲染（用户已确认的预览版式）：标题、状态行、52 字符分隔线、读取结果行、三个分节。
+        $scanTimeDisplay = Get-DisplayText $scanTime
+        $unityDisplay = Get-DisplayText $unityProgram
+        $stateText = $stateName + ' (' + $meanings[$stateName] + ' · ' + $stateCodeText + ')'
+        $resultText = '成功'
+        if (-not $stateIsKnown) { $resultText = '状态码未知' }
+        $separator = [string]::new([char]0x2500, 52)
+        $titleText = 'M580'
+        if ($moduleRef.Length -gt 0) {
+            # 标题先转义再拼接，防止引用串注入额外行。
+            $titleText = 'M580 / ' + (ConvertTo-EscapedText $moduleRef)
+        }
+
+        # 状态指示颜色：RUN 绿，HALT/ERROR 红，其余（含 UNKNOWN、STOP、IDLE、INIT、NOCONF）黄。
+        $stateColor = $colorYellow
+        if ($stateName -eq 'RUN') {
+            $stateColor = $colorGreen
+        } elseif ($stateName -eq 'HALT' -or $stateName -eq 'ERROR') {
+            $stateColor = $colorRed
+        }
+
+        $textLines = @(
+            ($colorCyan + $titleText + $colorReset)
+            ($stateColor + '● ' + $stateName + $colorReset + $colorGray +
+                ' · 扫描时间 ' + $scanTimeDisplay + ' · IP ' + $ipAddress + $colorReset)
+            ($colorGray + $separator + $colorReset)
+            ($colorGray + '读取结果 ' + $resultText + ' · 请求时间 ' + $requestTime + $colorReset)
+            ($colorGray + $separator + $colorReset)
+            ($colorCyan + 'CPU' + $colorReset)
+            ((Format-Label '状态') + $stateText)
+            ((Format-Label '扫描时间') + $scanTimeDisplay)
+            ((Format-Label 'Unity程序') + $unityDisplay)
+            ''
+            ($colorCyan + '网络 NETWORK' + $colorReset)
+            ((Format-Label 'IP') + $ipAddress)
+            ((Format-Label '网关') + $gateway)
+            ((Format-Label '子网掩码') + $subnetMask)
+            ((Format-Label 'MAC') + $macAddress)
+            ''
+            ($colorCyan + '版本 VERSION' + $colorReset)
+            ((Format-Label 'CPU') + $cpuExecVersion)
+            ((Format-Label '模块') + $moduleExecVersion)
+        )
         foreach ($line in $textLines) {
             Write-Output $line
         }
